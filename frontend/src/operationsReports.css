@@ -1,0 +1,137 @@
+.operations-report {
+  display: grid;
+  gap: 18px;
+}
+
+.operations-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.operations-controls label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+}
+
+.operations-controls input {
+  border: 1px solid #ced9cb;
+  border-radius: 6px;
+  padding: 9px;
+  min-height: 42px;
+  background: #fff;
+  color: inherit;
+}
+
+.operations-controls button,
+.operations-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+}
+
+.operations-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.operations-metrics > div,
+.operations-empty {
+  padding: 16px;
+  background: #fbfcf8;
+  border: 1px solid #dce2d6;
+  border-radius: 8px;
+}
+
+.operations-metrics dt {
+  font-weight: 700;
+}
+
+.operations-metrics dd {
+  margin: 6px 0 2px;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.operations-metrics small,
+.operations-run-header p {
+  color: #536553;
+}
+
+.operations-run-header p {
+  margin-top: 4px;
+}
+
+.operations-print-title {
+  display: none;
+}
+
+.operations-table caption {
+  padding: 14px 16px;
+  text-align: left;
+  font-weight: 700;
+}
+
+.operations-table meter {
+  min-width: 85px;
+}
+
+@media print {
+  .admin-print-run-sheet,
+  .admin-print-run-sheet .admin-main,
+  .admin-print-run-sheet .admin-content {
+    display: block;
+    margin: 0;
+    padding: 0;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    background: #fff;
+    color: #111;
+  }
+
+  .admin-print-run-sheet > :not(.admin-main),
+  .admin-print-run-sheet .admin-topbar,
+  .admin-print-run-sheet .admin-content > :not(.venue-run-sheet),
+  .admin-print-run-sheet .operations-controls {
+    display: none !important;
+  }
+
+  .admin-print-run-sheet .venue-run-sheet {
+    display: block;
+  }
+
+  .admin-print-run-sheet .operations-print-title {
+    display: block;
+    margin: 0 0 4px;
+    font-weight: 700;
+  }
+
+  .admin-print-run-sheet .operations-room {
+    margin-top: 12px;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .admin-print-run-sheet .operations-table {
+    width: 100%;
+    min-width: 0;
+    font-size: 10pt;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-print-run-sheet .operations-table tr,
+  .admin-print-run-sheet .operations-run-header {
+    break-inside: avoid;
+  }
+
+  .admin-print-run-sheet .operations-table caption {
+    break-after: avoid;
+  }
+}

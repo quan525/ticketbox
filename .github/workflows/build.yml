@@ -26,3 +26,5 @@ jobs:
           persist-credentials: false
       - name: Build Ticketbox
         run: docker build --tag ticketbox:ci .
+      - name: Build confirmation worker
+        run: docker build --tag ticketbox-confirmations:ci confirmation-worker

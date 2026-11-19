@@ -75,3 +75,8 @@ export const selectionTotal = (seats, selected) => seats.filter(seat => selected
 export function secondsRemaining(expiresAt, now = Date.now()) {
   return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - now) / 1000));
 }
+
+export function effectiveBookingStatus(booking, now = Date.now()) {
+  return booking.status === 'PENDING' && secondsRemaining(booking.expires_at, now) === 0
+    ? 'EXPIRED' : booking.status;
+}

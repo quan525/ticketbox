@@ -18,6 +18,12 @@ Open http://localhost:8080/api/ for the booking site and http://localhost:8080/a
 
 For frontend development, run `npm run dev` in `frontend` while the backend runs. http://localhost:5173 proxies `/api` requests to port 8080. Port 5173 is only the Vite development server; the packaged app uses port 8080.
 
+To enable Vietnamese and English natural-language showtime search with an installed Ollama model, see the [showtime assistant and CI plan](docs/AI-DISCOVERY-CI.md).
+
+The [feature and microservice design](docs/TICKETBOX-MICROSERVICES.md) maps the customer and staff features to their entry points and describes the independently deployable confirmation worker.
+
+The [confirmation worker guide](docs/CONFIRMATION-WORKER.md) covers PostgreSQL setup, sandbox and live delivery, Render deployment, and retry recovery.
+
 To package the complete app after building the frontend:
 
 ```powershell

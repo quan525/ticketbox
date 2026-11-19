@@ -28,6 +28,7 @@ public interface BookingMapper {
     @Mapping(source = "show.movie.title", target = "movieTitle")
     @Mapping(source = "show.room.name", target = "roomName")
     @Mapping(source = "show.startTime", target = "startTime")
+    @Mapping(source = "show.endTime", target = "endTime")
     @Mapping(source = "createdAt", target = "createdAt")
     @Mapping(target = "seats", expression = "java(booking.getBookingSeats().stream().map(bs -> bs.getShowSeat().getSeat().getRowLabel() + bs.getShowSeat().getSeat().getSeatNumber()).toList())")
     BookingResponse toResponse(Booking booking);

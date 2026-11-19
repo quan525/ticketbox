@@ -34,6 +34,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final UserRepository userRepository;
     private final PaymentMapper paymentMapper;
     private final PaymentMethodFactory paymentMethodFactory;
+    private final ConfirmationOutbox confirmationOutbox;
     private final jakarta.persistence.EntityManager entityManager;
     private final com.example.ticketbox.showseat.repository.ShowSeatRepository showSeats;
 
@@ -121,6 +122,7 @@ public class PaymentServiceImpl implements PaymentService {
             seat.setHeldUntil(null);
         });
         bookingRepository.save(booking);
+        confirmationOutbox.capture(booking);
         return payment;
     }
 

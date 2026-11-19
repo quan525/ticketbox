@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, Armchair, ArrowLeft, ArrowUpRight, CalendarDays, CheckCircle2, CircleAlert, Film, LayoutDashboard, LogOut, Plus, RefreshCw, Search, ShieldCheck, Ticket, Users, Wallet, X } from 'lucide-react';
+import { Archive, Armchair, ArrowLeft, ArrowUpRight, CalendarDays, ChartColumn, CheckCircle2, CircleAlert, Download, Film, LayoutDashboard, ListOrdered, LogOut, Plus, RefreshCw, Search, ShieldCheck, Ticket, Users, Wallet, X } from 'lucide-react';
 import { request } from './api.js';
 import { Poster } from './components.jsx';
 import { bookedAtLabel, venueDateKey, venueDayLabel, money, venueTime } from './model.js';
@@ -7,14 +7,22 @@ import { adminMetrics, bookingState, canReviewPayment, isDemoPayment, isOperator
 import AdminEditor, { RoomSeatPreview } from './AdminForms.jsx';
 import './admin.css';
 import SepayEvents from './SepayEvents.jsx';
+import AdmissionDesk from './AdmissionDesk.jsx';
+import { ScreeningInsights, VenueRunSheet } from './OperationsReports.jsx';
+import { downloadBookingsCsv, downloadPaymentsCsv } from './operationsReports.js';
 
 const sections = [
   ['overview', 'Overview', LayoutDashboard], ['movies', 'Movies', Film], ['shows', 'Showtimes', CalendarDays],
-  ['rooms', 'Rooms & seats', Armchair], ['bookings', 'Bookings', Ticket], ['payments', 'Payments', Wallet], ['customers', 'Customers', Users], ['employees', 'Employees', ShieldCheck],
+  ['insights', 'Screening insights', ChartColumn], ['run-sheet', 'Venue run sheet', ListOrdered],
+  ['rooms', 'Rooms & seats', Armchair], ['bookings', 'Bookings', Ticket], ['admissions', 'Admissions', CheckCircle2],
+  ['payments', 'Payments', Wallet], ['customers', 'Customers', Users], ['employees', 'Employees', ShieldCheck],
 ];
 const descriptions = {
   overview: 'A clear view of your cinema. A better start to every show.', movies: 'Manage the stories on your big screens.',
   shows: 'The right film. The right room. Right on time.', rooms: 'Every great movie night starts with a good seat.',
+  insights: 'Track occupancy, holds, and verified sales by cinema date.',
+  'run-sheet': 'Review or print the screening schedule grouped by room.',
+  admissions: 'Validate admission passes and review completed check-ins.',
   bookings: 'Find a reservation and keep every movie night on track.', payments: 'Match transfers, review requests, and confirm reservations.', customers: 'Find customer profiles and their booking history.', employees: 'Manage your cinema team, roles and module permissions.',
 };
 function Status({ value }) { return <span className={`admin-status admin-status-${String(value).toLowerCase()}`}>{labelStatus(value)}</span>; }
@@ -23,12 +31,22 @@ function Table({ headings, children, empty }) { return <div className="admin-tab
 export default function AdminWorkspace({ session, onExit, onSignOut, onSignIn, onCatalogChanged }) {
   const [section, setSection] = useState('overview'); const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('ALL'); const [showDate, setShowDate] = useState('');
+  const [operationsDate, setOperationsDate] = useState(() => venueDateKey(new Date()));
   const [data, setData] = useState(null); const [loading, setLoading] = useState(true); const [error, setError] = useState('');
   const [editor, setEditor] = useState(null); const [message, setMessage] = useState('');
   const [accessUser, setAccessUser] = useState(session?.user);
   useEffect(() => setAccessUser(session?.user), [session?.user]);
   const permitted = isOperator(accessUser);
   const can = permission => hasPermission(accessUser, permission);
+  const visibleSections = sections.filter(([id]) => {
+    if (id === 'overview') return true;
+    if (id === 'employees') return accessUser?.role === 'ADMIN';
+    if (id === 'insights' || id === 'run-sheet') return can('VIEW_SHOWS');
+    if (id === 'admissions') return can('VIEW_BOOKINGS');
+    return can(`VIEW_${id.toUpperCase()}`);
+  });
+  const canOpenSection = visibleSections.some(([id]) => id === section);
+  useEffect(() => { if (!canOpenSection) setSection('overview'); }, [canOpenSection]);
   const load = useCallback(async signal => {
     if (!permitted) return;
     setLoading(true);
@@ -76,9 +94,13 @@ export default function AdminWorkspace({ session, onExit, onSignOut, onSignIn, o
   }).sort((a, b) => b.id - a.id) || [];
   const userRows = data?.users.filter(user => matchesSearch(query, user.username, user.first_name, user.last_name, user.email)) || [];
   const employeeRows = (data?.employees || []).filter(user => matchesSearch(query, user.username, user.first_name, user.last_name, user.email) && (filter === 'ALL' || user.role === filter));
-  const visibleSections = sections.filter(([id]) => id === 'overview' || (id === 'employees' ? accessUser?.role === 'ADMIN' : can(`VIEW_${id.toUpperCase()}`)));
-
   const roomRows = data?.rooms.filter(room => matchesSearch(query, room.name)) || [];
+  const sectionCounts = {
+    movies: movieRows.length, shows: showRows.length, rooms: roomRows.length, bookings: bookingRows.length,
+    payments: paymentRows.length, customers: userRows.length, employees: employeeRows.length,
+  };
+  const searchTarget = { overview: 'movies and showtimes', insights: 'screenings', 'run-sheet': 'screenings' }[section] || section;
+
   const seatCount = data?.rooms.reduce((sum, room) => sum + room.seat_count, 0) || 0;
 
   function showTable(rows) {
@@ -88,9 +110,9 @@ export default function AdminWorkspace({ session, onExit, onSignOut, onSignIn, o
     })}</Table>;
   }
 
-  return <div className="admin-shell">
+  return <div className={section === 'run-sheet' && can('VIEW_SHOWS') ? 'admin-shell admin-print-run-sheet' : 'admin-shell'}>
     <aside className="admin-sidebar"><button className="admin-brand" onClick={() => navigate('overview')}><span><Ticket size={25} /></span>ticketbox<span className="admin-brand-dot">.</span></button><div className="admin-workspace-tag"><i />CINEMA OPERATIONS</div><span className="admin-nav-caption">YOUR WORKSPACE</span><nav aria-label="Admin navigation">{visibleSections.map(([id, label, Icon]) => <button key={id} className={section === id ? 'active' : ''} onClick={() => navigate(id)}><Icon size={18} />{label}{id === 'payments' && metrics?.pendingReview > 0 && <span className="admin-nav-badge">{metrics.pendingReview}</span>}</button>)}</nav><div className="admin-sidebar-note"><span>✳</span><strong>Good shows.<br />Great operations.</strong><p>Keep every movie night moving.</p></div><div className="admin-sidebar-bottom"><button onClick={onExit} aria-label="Open booking site"><ArrowUpRight size={17} /><span>Open booking site</span></button><div className="admin-operator"><span>{session.user.username.slice(0, 1).toUpperCase()}</span><div><strong>{session.user.username}</strong><small>{labelStatus(session.user.role)}</small></div><button aria-label="Sign out of admin" onClick={onSignOut}><LogOut size={17} /></button></div></div></aside>
-    <div className="admin-main"><header className="admin-topbar"><div><span>Workspace</span><i>/</i><strong>{sections.find(item => item[0] === section)?.[1]}</strong></div><label className="admin-search"><Search size={17} /><input type="search" aria-label="Search admin records" placeholder={`Search ${section === 'overview' ? 'movies and showtimes' : section}…`} value={query} onChange={event => setQuery(event.target.value)} /></label><button className="admin-refresh" disabled={loading} onClick={() => load()} aria-label="Refresh workspace"><RefreshCw size={16} className={loading ? 'admin-spinning' : ''} /><span>Refresh</span></button></header>
+    <div className="admin-main"><header className="admin-topbar"><div><span>Workspace</span><i>/</i><strong>{sections.find(item => item[0] === section)?.[1]}</strong></div><label className="admin-search"><Search size={17} /><input type="search" aria-label="Search admin records" placeholder={`Search ${searchTarget}…`} value={query} onChange={event => setQuery(event.target.value)} /></label><button className="admin-refresh" disabled={loading} onClick={() => load()} aria-label="Refresh workspace"><RefreshCw size={16} className={loading ? 'admin-spinning' : ''} /><span>Refresh</span></button></header>
       <main className="admin-content"><div className="admin-page-heading"><div><span className="admin-kicker">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span><h1>{section === 'overview' ? 'Your cinema, at a glance' : sections.find(item => item[0] === section)?.[1]}<span>.</span></h1><p>{descriptions[section]}</p></div><div className="admin-heading-actions">{section === 'employees' && accessUser.role === 'ADMIN' && <button className="primary-button" disabled={!data?.users.length} onClick={() => edit('add-employee')}><Plus size={16} />Add employee</button>}{can('MANAGE_MOVIES') && ['overview', 'movies'].includes(section) && <button className={section === 'movies' ? 'primary-button' : 'secondary-button'} onClick={() => edit('movie')}><Plus size={16} />Add movie</button>}{can('MANAGE_SHOWS') && ['overview', 'shows'].includes(section) && <button className="primary-button" onClick={() => edit('show')} disabled={!data?.movies.some(movie => !movie.archived) || !data?.rooms.some(room => room.seat_count > 0)}><Plus size={16} />Schedule show</button>}{can('MANAGE_ROOMS') && section === 'rooms' && <button className="primary-button" onClick={() => edit('room')}><Plus size={16} />Create room</button>}</div></div>
       {error && <div className="admin-error" role="alert"><CircleAlert size={18} /><span>{error}</span><button onClick={() => load()}>Try again</button></div>}
       {!data ? <div className="admin-loading" role="status"><RefreshCw size={25} className="admin-spinning" /><span>{loading ? 'Opening your workspace…' : 'Workspace is unavailable. Try refreshing.'}</span></div> : <>
@@ -98,7 +120,32 @@ export default function AdminWorkspace({ session, onExit, onSignOut, onSignIn, o
           <div className="admin-overview-grid">{can('VIEW_SHOWS') && <section className="admin-panel"><div className="admin-panel-heading"><div><span className="admin-kicker">THE RUNNING ORDER</span><h2>Upcoming screenings</h2></div><button className="admin-text-action" disabled={!can('VIEW_SHOWS')} onClick={() => navigate('shows')}>All showtimes <ArrowUpRight size={16} /></button></div>{showTable(nextShows.filter(show => matchesSearch(query, show.movie.title, show.room.name)).slice(0, 5))}</section>}<aside className="admin-attention"><span className="admin-kicker">A LITTLE ATTENTION</span><h2>Keep things moving.</h2><button hidden={!can('VIEW_PAYMENTS')} disabled={!can('VIEW_PAYMENTS')} onClick={() => navigate('payments', 'REVIEW')}><span className="admin-attention-icon"><Wallet size={21} /></span><span><strong>{metrics.pendingReview} payments to review</strong><small>Verify transfers before holds expire.</small></span><ArrowUpRight size={17} /></button><button hidden={!can('VIEW_BOOKINGS')} disabled={!can('VIEW_BOOKINGS')} onClick={() => navigate('bookings', 'PENDING')}><span className="admin-attention-icon"><Ticket size={21} /></span><span><strong>{metrics.activeHolds} active reservations</strong><small>Check seats, customers, and expiry.</small></span><ArrowUpRight size={17} /></button><div className="admin-attention-foot"><ShieldCheck size={17} /><p>Demo payments are labeled and excluded from verified revenue.</p></div></aside></div>
           {can('VIEW_BOOKINGS') && <section className="admin-panel admin-recent"><div className="admin-panel-heading"><div><span className="admin-kicker">RECENT ACTIVITY</span><h2>Latest reservations</h2></div><button className="admin-text-action" disabled={!can('VIEW_BOOKINGS')} onClick={() => navigate('bookings')}>All bookings <ArrowUpRight size={16} /></button></div><Table headings={['Booking', 'Customer', 'Movie', 'Booked at (Vietnam time)', 'Total', 'Status']} empty={!data.bookings.length}>{[...data.bookings].sort((a, b) => b.id - a.id).slice(0, 5).map(booking => <tr key={booking.id}><td><button className="admin-text-action" onClick={() => edit('booking', booking)}>#{String(booking.id).padStart(5, '0')}</button></td><td>{username(booking.user_id)}</td><td><strong>{booking.movie_title}</strong><small>{venueDayLabel(booking.start_time)} · {venueTime(booking.start_time)}</small></td><td>{bookedAtLabel(booking.created_at, { venue: true })}</td><td>{money(booking.total_price)}</td><td><Status value={bookingState(booking)} /></td></tr>)}</Table></section>}
         </>}
-        {section !== 'overview' && <div className="admin-list-toolbar"><span>{({ movies: movieRows.length, shows: showRows.length, rooms: roomRows.length, bookings: bookingRows.length, payments: paymentRows.length, customers: userRows.length, employees: employeeRows.length })[section]} {['customers', 'employees'].includes(section) ? 'accounts' : section === 'shows' ? 'screenings' : section}</span>{['movies', 'bookings', 'payments', 'employees'].includes(section) && <label>Filter<select aria-label={`Filter ${section}`} value={filter} onChange={event => setFilter(event.target.value)}>{({ movies: [['ALL', 'All movies'], ['ACTIVE', 'Active'], ['ARCHIVED', 'Archived']], bookings: [['ALL', 'All statuses'], ['PENDING', 'Pending'], ['CONFIRMED', 'Confirmed'], ['CANCELLED', 'Cancelled'], ['EXPIRED', 'Expired']], payments: [['ALL', 'All payments'], ['REVIEW', 'Needs review'], ['PENDING', 'Pending'], ['PAID', 'Paid'], ['CANCELLED', 'Cancelled'], ['DEMO', 'Demo payments']], employees: [['ALL', 'All roles'], ['ADMIN', 'Admins'], ['MODERATOR', 'Employees'], ['USER', 'Custom access']] })[section].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}{section === 'shows' && can('VIEW_SHOWS') && <label>Screening date<input type="date" aria-label="Filter screening date" value={showDate} onChange={event => setShowDate(event.target.value)} /><button className="admin-text-action" onClick={() => setShowDate('')}>Clear</button></label>}</div>}
+        {Object.hasOwn(sectionCounts, section) && <div className="admin-list-toolbar">
+          <span>{sectionCounts[section]} {['customers', 'employees'].includes(section) ? 'accounts' : section === 'shows' ? 'screenings' : section}</span>
+          {['movies', 'bookings', 'payments', 'employees'].includes(section) && <label>Filter
+            <select aria-label={`Filter ${section}`} value={filter} onChange={event => setFilter(event.target.value)}>
+              {({
+                movies: [['ALL', 'All movies'], ['ACTIVE', 'Active'], ['ARCHIVED', 'Archived']],
+                bookings: [['ALL', 'All statuses'], ['PENDING', 'Pending'], ['CONFIRMED', 'Confirmed'], ['CANCELLED', 'Cancelled'], ['EXPIRED', 'Expired']],
+                payments: [['ALL', 'All payments'], ['REVIEW', 'Needs review'], ['PENDING', 'Pending'], ['PAID', 'Paid'], ['CANCELLED', 'Cancelled'], ['DEMO', 'Demo payments']],
+                employees: [['ALL', 'All roles'], ['ADMIN', 'Admins'], ['MODERATOR', 'Employees'], ['USER', 'Custom access']],
+              })[section].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>}
+          {section === 'shows' && can('VIEW_SHOWS') && <label>Screening date
+            <input type="date" aria-label="Filter screening date" value={showDate} onChange={event => setShowDate(event.target.value)} />
+            <button className="admin-text-action" onClick={() => setShowDate('')}>Clear</button>
+          </label>}
+          {section === 'bookings' && can('VIEW_BOOKINGS') && <button className="secondary-button operations-export"
+            disabled={!bookingRows.length} onClick={() => downloadBookingsCsv(bookingRows)}><Download size={15} /> Export filtered CSV</button>}
+          {section === 'payments' && can('VIEW_PAYMENTS') && <button className="secondary-button operations-export"
+            disabled={!paymentRows.length} onClick={() => downloadPaymentsCsv(paymentRows)}><Download size={15} /> Export filtered CSV</button>}
+        </div>}
+        {section === 'insights' && can('VIEW_SHOWS') && <ScreeningInsights data={data} date={operationsDate}
+          onDateChange={setOperationsDate} query={query} canViewSales={can('VIEW_BOOKINGS') && can('VIEW_PAYMENTS')} />}
+        {section === 'run-sheet' && can('VIEW_SHOWS') && <VenueRunSheet data={data} date={operationsDate}
+          onDateChange={setOperationsDate} query={query} />}
+        {section === 'admissions' && can('VIEW_BOOKINGS') && <AdmissionDesk token={session.token} canCheckIn={can('MANAGE_BOOKINGS')} />}
         {section === 'movies' && can('VIEW_MOVIES') && <section className="admin-panel"><Table headings={['Movie', 'Director', 'Runtime', 'Screenings', 'Visibility', 'Actions']} empty={!movieRows.length}>{movieRows.map(movie => <tr key={movie.id}><td><div className="admin-movie-cell"><div><Poster movie={movie} /></div><span><strong>{movie.title}</strong><small>{movie.language} · #{movie.id}</small></span></div></td><td>{movie.author}</td><td>{movie.duration_min} min</td><td>{data.shows.filter(show => show.movie.id === movie.id).length}</td><td><span className={`admin-status ${movie.archived ? 'admin-status-expired' : 'admin-status-confirmed'}`}>{movie.archived ? 'Archived' : 'Active'}</span></td><td><div className="admin-row-actions"><button className="admin-text-action" disabled={!can('MANAGE_MOVIES')} onClick={() => edit('movie', movie)} aria-label={`Edit ${movie.title}`}>Edit</button><button className="admin-icon-action" disabled={!can('MANAGE_MOVIES')} onClick={() => edit('archive', movie)} aria-label={`${movie.archived ? 'Restore' : 'Archive'} ${movie.title}`}><Archive size={16} /></button></div></td></tr>)}</Table></section>}
         {section === 'shows' && can('VIEW_SHOWS') && <><div className="admin-date-strip"><button className={!showDate ? 'active' : ''} onClick={() => setShowDate('')}>All dates<small>{data.shows.length} screenings</small></button>{Array.from({ length: 7 }, (_, index) => { const date = new Date(); date.setDate(date.getDate() + index); const key = venueDateKey(date); return <button key={key} className={showDate === key ? 'active' : ''} onClick={() => setShowDate(key)}>{index === 0 ? 'Today' : date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}<small>{data.shows.filter(show => venueDateKey(show.start_time) === key).length} screenings</small></button>; })}</div><section className="admin-panel">{showTable(showRows)}</section></>}
         {section === 'rooms' && can('VIEW_ROOMS') && <><p className="admin-form-hint admin-room-summary">{data.rooms.length} rooms · {seatCount} physical seats across the cinema</p><div className="admin-room-grid">{roomRows.map(room => <article className="admin-room-card" key={room.id}><div className="admin-room-card-top"><span><Armchair size={25} /></span><span className="admin-status admin-status-confirmed">{room.seat_count ? 'Ready' : 'No seats'}</span></div><span className="admin-kicker">ROOM {String(room.id).padStart(2, '0')}</span><h2>{room.name}</h2><div className="admin-room-card-stats"><span><strong>{room.seat_count}</strong>seats</span><span><strong>{room.seat_rows}</strong>rows</span><span><strong>{data.shows.filter(show => show.room.id === room.id).length}</strong>screenings</span></div><button className="secondary-button" onClick={() => edit('seats', room)}>{can('MANAGE_ROOMS') ? 'Manage seats' : 'View seat layout'} <ArrowUpRight size={16} /></button></article>)}</div></>}

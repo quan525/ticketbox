@@ -17,6 +17,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("select b from Booking b where b.id = :id")
     java.util.Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.id = :id and b.user.username = :username")
+    java.util.Optional<Booking> findOwnedByIdForUpdate(@Param("id") Long id, @Param("username") String username);
+
     List<Booking> findByUserId(Integer userId);
 
     boolean existsByUserIdAndShowIdAndStatus(

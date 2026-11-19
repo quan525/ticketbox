@@ -10,11 +10,46 @@ import org.springframework.data.repository.query.Param;
 
 import jakarta.persistence.LockModeType;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ShowSeatRepository extends JpaRepository<ShowSeat, Integer> {
 
     List<ShowSeat> findByShowId(Integer showId);
+
+    @Query("""
+            select screening.id as showId, screening.startTime as startsAt,
+                   movie.id as movieId, movie.title as movieTitle, room.name as roomName,
+                   seat.rowLabel as rowLabel, seat.seatNumber as seatNumber,
+                   ss.id as showSeatId, ss.price as price, ss.status as status, ss.heldUntil as heldUntil
+            from ShowSeat ss
+            join ss.show screening
+            join screening.movie movie
+            join screening.room room
+            join ss.seat seat
+            where screening.startTime >= :start and screening.startTime < :end
+              and movie.archived = false and lower(movie.title) like :titlePattern escape '!'
+            order by screening.startTime, screening.id, seat.rowLabel, seat.seatNumber
+            """)
+    List<DiscoverySeat> findDiscoverySeats(@Param("start") LocalDateTime start,
+                                           @Param("end") LocalDateTime end,
+                                           @Param("titlePattern") String titlePattern);
+
+    interface DiscoverySeat {
+        Integer getShowId();
+        LocalDateTime getStartsAt();
+        Integer getMovieId();
+        String getMovieTitle();
+        String getRoomName();
+        String getRowLabel();
+        int getSeatNumber();
+        Integer getShowSeatId();
+        BigDecimal getPrice();
+        SeatStatus getStatus();
+        Instant getHeldUntil();
+    }
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select ss from ShowSeat ss where ss.seat.id = :seatId order by ss.id")

@@ -26,5 +26,6 @@ public class BookingResponse {
     private String movieTitle;
     private String roomName;
     private LocalDateTime startTime;
+    private LocalDateTime endTime;
     private java.util.List<String> seats;
 }

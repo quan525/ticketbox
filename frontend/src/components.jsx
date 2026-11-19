@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X, ArrowUpRight, Bookmark, Check, Film, Ticket } from 'lucide-react';
-import { bookedAtLabel, money, time, dayLabel, seatLabel, secondsRemaining, viewerZone } from './model.js';
+import { bookedAtLabel, effectiveBookingStatus, money, time, dayLabel, seatLabel, viewerZone } from './model.js';
 
 const artwork = {
   'The Last Orbit': 'orbit',
@@ -60,13 +60,17 @@ export function MovieCard({ movie, shows, saved, onSave, onSelect }) {
   </article>;
 }
 
-export function BookingCard({ booking, onCancel, onResume, busy }) {
-  const expired = booking.status === 'EXPIRED' || (booking.status === 'PENDING' && secondsRemaining(booking.expires_at) === 0);
-  const status = expired ? 'EXPIRED' : booking.status;
+export function BookingCard({ booking, onCancel, onResume, busy, now, actions }) {
+  const status = effectiveBookingStatus(booking, now);
   return <article className="booking-card">
     <div className="booking-icon"><Ticket size={28} /></div>
     <div className="booking-card-info"><span className="eyebrow">BOOKING #{String(booking.id).padStart(5, '0')}</span><h3>{booking.movie_title}</h3><p>{dayLabel(booking.start_time)} at {time(booking.start_time)} · {booking.room_name}</p><p>Seats {booking.seats?.join(', ') || '—'}</p><p>Booked at ({viewerZone}): {bookedAtLabel(booking.created_at)}</p></div>
-    <div className="booking-card-end"><span className={`status status-${status.toLowerCase()}`}>{status === 'PENDING' ? 'Awaiting payment' : status.toLowerCase()}</span><strong>{money(booking.total_price)}</strong>{status === 'PENDING' && <div className="booking-actions"><button className="text-button" disabled={busy} onClick={() => onResume(booking)}>Payment options</button><button className="text-button muted" disabled={busy} onClick={() => onCancel(booking)}>Cancel booking</button></div>}</div>
+    <div className="booking-card-end">
+      <span className={`status status-${status.toLowerCase()}`}>{status === 'PENDING' ? 'Awaiting payment' : status.toLowerCase()}</span>
+      <strong>{money(booking.total_price)}</strong>
+      {status === 'PENDING' && <div className="booking-actions"><button className="text-button" disabled={busy} onClick={() => onResume(booking)}>Payment options</button><button className="text-button muted" disabled={busy} onClick={() => onCancel(booking)}>Cancel booking</button></div>}
+      {actions && <div className="booking-history-actions">{actions}</div>}
+    </div>
   </article>;
 }
 

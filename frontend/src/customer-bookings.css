@@ -1,0 +1,47 @@
+.booking-history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 24px 0 8px;
+}
+
+.booking-history-filters label {
+  display: grid;
+  flex: 1 1 130px;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.booking-history-filters label:first-child {
+  flex-basis: 240px;
+}
+
+.booking-history-filters input,
+.booking-history-filters select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #fff;
+  color: inherit;
+}
+
+.booking-history-list {
+  margin-top: 12px;
+}
+
+.booking-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 14px;
+}
+
+@media (max-width: 540px) {
+  .booking-history-actions {
+    justify-content: flex-start;
+  }
+}
