@@ -13,15 +13,16 @@ import org.hibernate.validator.constraints.Length;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CreateUserRequest {
-    @Length(min = 8)
+    @Length(min = 3, max = 30, message = "Username must be 3–30 characters")
     @NotBlank
     private String username;
 
     @Email
     @NotBlank
+    @Length(max = 255)
     private String email;
 
-    @Length(min = 8)
+    @Length(min = 8, max = 64, message = "Password must be 8–64 characters")
     @NotBlank
     private String password;
 }

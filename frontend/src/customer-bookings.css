@@ -23,9 +23,9 @@
   width: 100%;
   min-height: 42px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 7px;
-  background: #fff;
+  background: var(--field);
   color: inherit;
 }
 

@@ -31,6 +31,6 @@ export async function renderGoogleButton(element, clientId, callback, signal) {
     google.initialize({ client_id: clientId, auto_select: false, ux_mode: 'popup', callback: response => receiveCredential?.(response.credential) });
     configuredClient = clientId;
   }
-  google.renderButton(element, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', width: Math.min(360, element.clientWidth || 300) });
+  google.renderButton(element, { theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'rectangular', width: Math.min(360, element.clientWidth || 300) });
   return () => { if (receiveCredential === callback) receiveCredential = undefined; element.replaceChildren(); };
 }

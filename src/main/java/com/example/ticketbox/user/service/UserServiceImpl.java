@@ -12,8 +12,10 @@ import com.example.ticketbox.utils.PageableConvert;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,11 +25,25 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     public Users createUser(CreateUserRequest req) {
-        Users user = userMapper.toEntity(req);
-        user.setRole(UserRoles.USER);
+        if (!req.getUsername().equals(req.getUsername().strip())) {
+            throw new IllegalArgumentException("Remove spaces at the start or end of the username.");
+        }
+        if (userRepository.findByUsername(req.getUsername()).isPresent()) {
+            throw new IllegalStateException("This username is already taken");
+        }
+        if (req.getPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Password exceeds the 72-byte limit. Choose a shorter password.");
+        }
+        Users user = Users.builder()
+                .username(req.getUsername())
+                .email(req.getEmail())
+                .password(passwordEncoder.encode(req.getPassword()))
+                .role(UserRoles.USER)
+                .build();
         return userRepository.save(user);
     }
 

@@ -17,11 +17,11 @@
 }
 
 .operations-controls input {
-  border: 1px solid #ced9cb;
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   padding: 9px;
   min-height: 42px;
-  background: #fff;
+  background: var(--field);
   color: inherit;
 }
 
@@ -43,8 +43,8 @@
 .operations-metrics > div,
 .operations-empty {
   padding: 16px;
-  background: #fbfcf8;
-  border: 1px solid #dce2d6;
+  background: var(--raised);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 
@@ -60,7 +60,7 @@
 
 .operations-metrics small,
 .operations-run-header p {
-  color: #536553;
+  color: var(--muted);
 }
 
 .operations-run-header p {
